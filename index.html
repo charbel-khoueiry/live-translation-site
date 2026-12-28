@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Traduction en direct – Messe</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="slidepage phonepage">
+<div id="slide"></div>
+
+<div id="panel">
+  <h1>Traduction en direct</h1>
+  <p id="hint">Arabe libanais → français</p>
+  <button id="start" type="button">🎤 Démarrer la traduction</button>
+  <div id="row">
+    <button id="labelBtn" type="button" class="small on">C :</button>
+    <button id="fsBtn" type="button" class="small">⛶ Plein écran</button>
+  </div>
+  <p id="status" aria-live="polite"></p>
+</div>
+
+<script type="module">
+// Standalone page: works on any static host (HTTPS needed for the microphone on phones).
+// Chrome/Edge listens in Arabic, asks Google Translate directly and shows French as a Mass slide.
+import { createSlide } from './slide.js';
+import { directTranslate } from './gtx.js';
+import { createListener } from './speech.js';
+
+const $ = (id) => document.getElementById(id);
+const slide = createSlide($('slide'));
+const status = (t, err) => { $('status').textContent = t || ''; $('status').classList.toggle('err', !!err); };
+
+async function translate(text) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await directTranslate(text); } catch (e) {
+      if (attempt >= 3) throw e;
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
+    }
+  }
+}
+
+// Live preview: one request at a time, always the newest text.
+let latest = '', sent = '', busy = false, epoch = 0;
+async function onInterim(text) {
+  latest = text;
+  if (busy || text === sent) return;
+  busy = true; sent = text;
+  const mine = epoch;
+  try {
+    const fr = await translate(text);
+    if (mine === epoch) slide.setInterim(fr);
+  } catch { status('Google ne répond pas, nouvelle tentative…', true); }
+  busy = false;
+  if (latest && latest !== sent) onInterim(latest);
+}
+
+let chain = Promise.resolve();
+function onFinal(text) {
+  if (!text) return;
+  epoch++; latest = sent = '';
+  chain = chain.then(async () => {
+    try { slide.push(await translate(text)); status('écoute…'); }
+    catch { status('Une phrase n\'a pas pu être traduite (Google ne répond pas)', true); }
+  });
+}
+
+// Keep the phone awake while listening.
+let wake = null;
+const keepAwake = async () => { try { wake = await navigator.wakeLock?.request('screen'); } catch {} };
+document.addEventListener('visibilitychange', () => { if (listener.on && document.visibilityState === 'visible') keepAwake(); });
+
+const listener = createListener({
+  onInterim, onFinal,
+  onState(on) {
+    $('start').textContent = on ? '⏹ Arrêter' : '🎤 Démarrer la traduction';
+    $('start').classList.toggle('on', on);
+    document.body.classList.toggle('running', on);
+    if (on) { keepAwake(); status('écoute…'); } else { wake?.release?.(); wake = null; status(''); }
+  },
+  onError: (msg) => status(msg, true),
+});
+
+$('start').onclick = () => {
+  if (!window.isSecureContext) { status('Le micro exige une adresse https:// (ou localhost).', true); return; }
+  listener.on ? listener.stop() : listener.start();
+};
+
+// While running, the panel hides; a tap on the slide brings it back for a few seconds.
+let hideTimer;
+const showPanel = () => {
+  document.body.classList.remove('running');
+  clearTimeout(hideTimer);
+  if (listener.on) hideTimer = setTimeout(() => document.body.classList.add('running'), 4000);
+};
+$('slide').addEventListener('click', showPanel);
+
+let label = true;
+$('labelBtn').onclick = () => { label = !label; slide.setLabel(label); $('labelBtn').classList.toggle('on', label); };
+$('fsBtn').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+document.addEventListener('fullscreenchange', () => setTimeout(() => slide.refit(), 100));
+slide.refit();
+</script>
+</body>
+</html>
