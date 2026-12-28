@@ -29,8 +29,16 @@ import { directTranslate } from './gtx.js';
 import { createListener } from './speech.js';
 
 const $ = (id) => document.getElementById(id);
+let hideTimer;
 const slide = createSlide($('slide'));
-const status = (t, err) => { $('status').textContent = t || ''; $('status').classList.toggle('err', !!err); };
+const status = (t, err) => {
+  $('status').textContent = t || '';
+  $('status').classList.toggle('err', !!err);
+  if (err) {
+    clearTimeout(hideTimer);
+    document.body.classList.remove('running');
+  }
+};
 
 async function translate(text) {
   for (let attempt = 0; ; attempt++) {
@@ -88,7 +96,6 @@ $('start').onclick = () => {
 };
 
 // While running, the panel hides; a tap on the slide brings it back for a few seconds.
-let hideTimer;
 const showPanel = () => {
   document.body.classList.remove('running');
   clearTimeout(hideTimer);
