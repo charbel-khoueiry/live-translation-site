@@ -2,6 +2,7 @@
 // red "C :" label. The font is fitted so the text fills the slide. Like a real slide, the text
 // stays big and readable: when the next sentence would not fit, a new "page" starts with it.
 const MIN_PX = 22;
+const DISPLAY_MS = 15000;
 
 export function createSlide(el, { label = true } = {}) {
   el.classList.add('slide');
@@ -12,6 +13,8 @@ export function createSlide(el, { label = true } = {}) {
   let page = [];
   let interim = '';
   let showLabel = label;
+  let expiryTimer;
+  let interimTimer;
 
   // Translation engines often drop the final punctuation, which glues sentences together.
   const closed = (t) => (/[.!?…»:;]$/.test(t) ? t : t + '.');
@@ -24,7 +27,7 @@ export function createSlide(el, { label = true } = {}) {
       l.textContent = 'C : ';
       body.append(l);
     }
-    for (const t of list) body.append(document.createTextNode(closed(t) + ' '));
+    for (const item of list) body.append(document.createTextNode(closed(item.text) + ' '));
     if (extra) {
       const s = document.createElement('span');
       s.className = 'slide-interim';
@@ -43,6 +46,7 @@ export function createSlide(el, { label = true } = {}) {
   }
 
   function render() {
+    page = page.filter((item) => item.expiresAt > Date.now());
     if (!el.clientHeight) return; // hidden: refit when shown
     while (page.length > 1 && !fitsReadable(page, '')) page.shift();
     // A live preview that does not fit next to the page starts a fresh page by itself.
@@ -58,18 +62,46 @@ export function createSlide(el, { label = true } = {}) {
     body.style.fontSize = lo + 'px';
   }
 
+  function scheduleExpiry() {
+    clearTimeout(expiryTimer);
+    if (!page.length) return;
+    const expiresAt = Math.min(...page.map((item) => item.expiresAt));
+    expiryTimer = setTimeout(() => {
+      render();
+      scheduleExpiry();
+    }, Math.max(0, expiresAt - Date.now()));
+  }
+
   new ResizeObserver(render).observe(el); // window resize, panel shown/hidden, fullscreen
   return {
     push(text) {
       text = (text || '').trim();
       if (!text) return;
-      const next = [...page, text];
-      page = el.clientHeight && !fitsReadable(next, '') ? [text] : next;
+      page = page.filter((item) => item.expiresAt > Date.now());
+      const item = { text, expiresAt: Date.now() + DISPLAY_MS };
+      const next = [...page, item];
+      page = el.clientHeight && !fitsReadable(next, '') ? [item] : next;
       interim = '';
+      clearTimeout(interimTimer);
+      render();
+      scheduleExpiry();
+    },
+    setInterim(text) {
+      text = (text || '').trim();
+      if (text !== interim) {
+        interim = text;
+        clearTimeout(interimTimer);
+        if (interim) interimTimer = setTimeout(() => { interim = ''; render(); }, DISPLAY_MS);
+      }
       render();
     },
-    setInterim(text) { interim = (text || '').trim(); render(); },
-    reset(texts = []) { page = []; interim = ''; texts.forEach((t) => this.push(t)); render(); },
+    reset(texts = []) {
+      page = []; interim = '';
+      clearTimeout(expiryTimer);
+      clearTimeout(interimTimer);
+      texts.forEach((t) => this.push(t));
+      render();
+    },
     setLabel(on) { showLabel = on; render(); },
     refit: render,
   };
