@@ -34,8 +34,16 @@ body.live { align-items: stretch; }
 /* French "Mass slide" look */
 .slide { background: #fff; color: #000; }
 .slide-body {
-  height: 100%; padding: 2.5vh 3vw; overflow: hidden; text-align: left; font-weight: 700; line-height: 1.12;
+  height: 50%; padding: 2.5vh 3vw; overflow: hidden; text-align: left; font-weight: 700; line-height: 1.12;
   font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
+}
+.slide-body.scrolled {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 2.5vh);
+  mask-image: linear-gradient(to bottom, transparent, black 2.5vh);
+}
+.slide-content { transition: transform 800ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .slide-content { transition: none; }
 }
 .slide-label { color: #c00000; }
 .slide-interim { opacity: .5; }
