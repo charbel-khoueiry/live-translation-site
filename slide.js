@@ -34,7 +34,7 @@ export function createSlide(el, { label = true } = {}) {
   }
 
   const overflows = () => body.scrollHeight > body.clientHeight + 1;
-  const readableMin = () => Math.floor(Math.min(el.clientHeight / 10, el.clientWidth / 11)); // smallest comfortable size
+  const readableMin = () => Math.max(MIN_PX, Math.floor(Math.min(el.clientHeight / 12.5, el.clientWidth / 13.75)));
 
   function fitsReadable(list, extra) {
     build(list, extra);
@@ -48,9 +48,7 @@ export function createSlide(el, { label = true } = {}) {
     // A live preview that does not fit next to the page starts a fresh page by itself.
     const list = interim && !fitsReadable(page, interim) ? [] : page;
     build(list, interim);
-    // Capped like the church slides (about 9 lines on screen) so a short sentence is not gigantic.
-    // ...and about 9 characters of width per em, so a narrow portrait phone does not get 3 words per line.
-    let lo = MIN_PX, hi = Math.max(MIN_PX + 1, Math.floor(Math.min(el.clientHeight / 8, el.clientWidth / 9)));
+    let lo = MIN_PX, hi = Math.max(MIN_PX + 1, Math.floor(Math.min(el.clientHeight / 10, el.clientWidth / 11.25)));
     body.style.fontSize = lo + 'px';
     while (hi - lo > 1) {
       const mid = Math.floor((lo + hi) / 2);
