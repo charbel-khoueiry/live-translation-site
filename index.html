@@ -43,7 +43,7 @@ const status = (t, err) => {
 async function translate(text) {
   for (let attempt = 0; ; attempt++) {
     try { return await directTranslate(text); } catch (e) {
-      if (attempt >= 3) throw e;
+      if (attempt >= 3 || e.retryable === false) throw e;
       await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
     }
   }
@@ -59,7 +59,7 @@ async function onInterim(text) {
   try {
     const fr = await translate(text);
     if (mine === epoch) slide.setInterim(fr);
-  } catch { status('Google ne répond pas, nouvelle tentative…', true); }
+  } catch (error) { status(`Aperçu indisponible : ${error.message}`, true); }
   busy = false;
   if (latest && latest !== sent) onInterim(latest);
 }
@@ -70,7 +70,7 @@ function onFinal(text) {
   epoch++; latest = sent = '';
   chain = chain.then(async () => {
     try { slide.push(await translate(text)); status('écoute…'); }
-    catch { status('Une phrase n\'a pas pu être traduite (Google ne répond pas)', true); }
+    catch (error) { status(`Phrase non traduite : ${error.message}`, true); }
   });
 }
 
